@@ -16,7 +16,7 @@ sets up Java, and runs `JetBrains/qodana-action` with result uploads enabled.
 | `java-distribution` | `string` | `corretto` | JDK distribution for `actions/setup-java` |
 | `java-version` | `string` | *(required)* | JDK version for `actions/setup-java` |
 | `args` | `string` | `''` | Extra arguments passed to `JetBrains/qodana-action` |
-| `use-caches` | `boolean` | `true` | Enable Qodana caches |
+| `use-caches` | `boolean` | `true` | Enable Qodana caches in the GitHub cache (GitHub-hosted runners only) |
 | `pr-mode` | `boolean` | `true` | Enable PR mode when triggered on `pull_request` |
 | `timeout-minutes` | `number` | `60` | Job timeout in minutes |
 
