@@ -82,33 +82,34 @@ jobs:
           RESULTS_DIR: ${{ runner.temp }}/qodana/results
           RETENTION_DAYS: ${{ vars.QODANA_ARTIFACT_RETENTION_DAYS }}
         run: |
-          import os, pathlib, re, zipfile
+          import os, pathlib, re, tempfile, zipfile
           results = pathlib.Path(os.environ["RESULTS_DIR"])
-          archive = results.parent / "qodana-report.zip"
-          # Never follow symlinks: only regular files under a real results directory are archived.
-          files = []
-          if results.is_dir() and not results.is_symlink():
-              for root, _, names in os.walk(results):
-                  files += [p for p in map(pathlib.Path(root).joinpath, names) if p.is_file() and not p.is_symlink()]
-          files.sort()
           if not re.fullmatch(r"[1-9][0-9]*", os.environ["RETENTION_DAYS"].strip()):
               print("::warning::QODANA_ARTIFACT_RETENTION_DAYS must be a positive integer; Qodana report not uploaded")
-          elif results.is_symlink() or results.parent.is_symlink() or archive.is_symlink():
-              print("::warning::Qodana results or archive path is a symlink; report not uploaded")
-          elif not files:
-              print("::notice::No Qodana results found; report not uploaded")
+          elif results.is_symlink() or results.parent.is_symlink():
+              print("::warning::Qodana results path is a symlink; report not uploaded")
           else:
-              with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as zf:
-                  for p in files:
-                      zf.write(p, p.relative_to(results).as_posix())
-              with open(os.environ["GITHUB_OUTPUT"], "a") as out:
-                  out.write("ready=true\n")
+              # Never follow symlinks: only regular files under the real results directory are archived.
+              files = []
+              if results.is_dir():
+                  for root, _, names in os.walk(results):
+                      files += [p for p in map(pathlib.Path(root).joinpath, names) if p.is_file() and not p.is_symlink()]
+              if not files:
+                  print("::notice::No Qodana results found; report not uploaded")
+              else:
+                  # Fresh private directory and exclusive create: never write through an existing path or link.
+                  archive = pathlib.Path(tempfile.mkdtemp(dir=os.environ["RUNNER_TEMP"])) / "qodana-report.zip"
+                  with zipfile.ZipFile(archive, "x", zipfile.ZIP_DEFLATED) as zf:
+                      for p in sorted(files):
+                          zf.write(p, p.relative_to(results).as_posix())
+                  with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+                      out.write(f"path={archive}\n")
       - name: Upload Qodana report
-        if: ${{ !cancelled() && steps.qodana-report.outputs.ready == 'true' }}
+        if: ${{ !cancelled() && steps.qodana-report.outputs.path != '' }}
         continue-on-error: true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: qodana-report
-          path: ${{ runner.temp }}/qodana/qodana-report.zip
+          path: ${{ steps.qodana-report.outputs.path }}
           retention-days: ${{ vars.QODANA_ARTIFACT_RETENTION_DAYS }}
           if-no-files-found: error
