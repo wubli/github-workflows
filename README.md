@@ -21,6 +21,11 @@ sets up Java, and runs `JetBrains/qodana-action` with result uploads enabled.
 | `timeout-minutes` | `number` | `60` | Job timeout in minutes |
 
 - **Secret:** `QODANA_TOKEN` (optional)
+- **Caller variable:** `QODANA_ARTIFACT_RETENTION_DAYS` (optional). When unset, the
+  action uploads the `qodana-report` artifact with the repository's default retention.
+  When set to a positive number of days, the workflow uploads the same artifact with
+  `actions/upload-artifact` and that retention, including after a failed scan. An
+  invalid value skips the upload with a warning, and upload errors do not fail the job.
 - **Caller permissions:** grant at least `contents: read`, `checks: write`, and `pull-requests: write` on the calling job.
 
 ```yaml
